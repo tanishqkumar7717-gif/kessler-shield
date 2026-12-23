@@ -2,7 +2,7 @@
 
 A browser-native 3D orbital conjunction screening and Near-Earth Object (NEO) risk engine. Decouples offline Python astrodynamics (`SGP4`, `KDTree`, Monte Carlo collision probability, Random Forest surrogate) from a lightweight WebGL frontend running at 60 FPS on the client GPU.
 
-**Live Dashboard:** [https://YOUR-VERCEL-LINK.vercel.app/](https://YOUR-VERCEL-LINK.vercel.app/)
+**Live Dashboard:** https://kessler-shield-sigma.vercel.app/
 
 ---
 
