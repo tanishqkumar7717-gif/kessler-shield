@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kessler Shield — Orbital Risk Engine &amp; God's Eye Space Traffic Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,200;1,300&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-oled: #030306;
+      --glass-bg: rgba(9, 11, 18, 0.78);
+      --glass-strong: rgba(8, 10, 16, 0.90);
+      --border-hair: rgba(255, 255, 255, 0.09);
+      --border-bright: rgba(255, 255, 255, 0.22);
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --gold: #FFF5E4;
+      --rose: #E879A8;
+      --violet: #8B5CF6;
+      --cobalt: #3B82F6;
+      --cyan: #38BDF8;
+      --emerald: #34D399;
+      --amber: #F59E0B;
+      --coral: #FB7185;
+      --danger: #F43F5E;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-oled);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* Zero-lag native OS SVG cursors */
+    body, #webgl-container {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='1.5' fill='%23FFF5E4'/%3E%3Cpath d='M12 2v5M12 17v5M2 12h5M17 12h5' stroke='%23E879A8' stroke-width='1.1' stroke-linecap='round' opacity='0.9'/%3E%3C/svg%3E") 12 12, crosshair;
+    }
+
+    button, a, input, select, .interactive, tr.clickable-row, .neo-card, #webgl-container.hover-target {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpolygon points='12,3 21,12 12,21 3,12' fill='none' stroke='%2338BDF8' stroke-width='1.35'/%3E%3Ccircle cx='12' cy='12' r='1.8' fill='%23FFF5E4'/%3E%3C/svg%3E") 12 12, pointer !important;
+    }
+
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 50%, #070812 0%, #030306 72%);
+    }
+
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle frosted glass utility */
+    .glass {
+      background: var(--glass-bg);
+      border: 1px solid var(--border-hair);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* ==================== TOP NAVIGATION BAR ==================== */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 56px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .topbar > * { pointer-events: auto; }
+
+    .brand-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      padding: 6px 8px;
+      border-radius: 999px;
+      transition: opacity 0.25s ease;
+    }
+
+    .brand-orb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #FFF5E4 0%, #E879A8 42%, #8B5CF6 75%, #0B0D18 100%);
+      box-shadow: 0 0 14px rgba(232, 121, 168, 0.45);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .brand-title.stage1-hidden {
+      opacity: 0;
+      transform: translateX(-6px);
+      pointer-events: none;
+    }
+
+    /* Top-Center Interactive 4-Stage Stepper */
+    .stage-stepper {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(7, 9, 15, 0.76);
+      border: 1px solid var(--border-hair);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .step-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+
+    .step-pill:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .step-pill.active {
+      color: var(--gold);
+      background: rgba(255, 245, 228, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(255, 245, 228, 0.28);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(7, 9, 15, 0.65);
+      border: 1px solid var(--border-hair);
+      backdrop-filter: blur(12px);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover, .nav-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      border: 1px solid var(--border-hair);
+      background: rgba(8, 10, 16, 0.78);
+      color: var(--amber);
+      transition: all 0.18s ease;
+    }
+
+    .status-pill.live {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .status-pill.demo {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    /* ==================== STAGE 1 & 2 CINEMATIC OVERLAY ==================== */
+    #stage-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      transition: opacity 0.15s linear;
+    }
+
+    .hero-top-left {
+      position: fixed;
+      top: 86px;
+      left: 34px;
+      max-width: 420px;
+    }
+
+    .stage-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: rgba(255, 245, 228, 0.68);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .stage-headline {
+      font-size: clamp(40px, 6.2vw, 72px);
+      font-weight: 900;
+      line-height: 0.94;
+      letter-spacing: -0.03em;
+      color: #FFFFFF;
+      text-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.25s ease;
+    }
+
+    .stage-italic {
+      position: fixed;
+      right: 36px;
+      bottom: 34px;
+      font-size: clamp(22px, 3vw, 38px);
+      font-weight: 200;
+      font-style: italic;
+      letter-spacing: 0.12em;
+      color: rgba(255, 255, 255, 0.88);
+      text-transform: uppercase;
+    }
+
+    #center-init-wrap {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .init-pill {
+      padding: 13px 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 245, 228, 0.28);
+      background: linear-gradient(180deg, rgba(24, 26, 38, 0.82) 0%, rgba(6, 7, 12, 0.92) 100%);
+      color: rgba(255, 245, 228, 0.92);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: all 0.22s ease;
+    }
+
+    .init-pill:hover {
+      border-color: rgba(255, 245, 228, 0.65);
+      color: #FFFFFF;
+      transform: scale(1.03);
+      box-shadow: 0 0 28px rgba(232, 121, 168, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    #scroll-hint {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    .scroll-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.22em;
+      color: rgba(255, 245, 228, 0.65);
+    }
+
+    .scroll-line {
+      width: 1px;
+      height: 26px;
+      background: linear-gradient(180deg, rgba(255, 245, 228, 0.65) 0%, rgba(255, 245, 228, 0) 100%);
+    }
+
+    /* ==================== RIGHT-EDGE CONTROL RAIL ==================== */
+    .right-rail {
+      position: fixed;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 6px;
+      border-radius: 999px;
+      background: rgba(8, 10, 16, 0.72);
+      border: 1px solid var(--border-hair);
+      backdrop-filter: blur(14px);
+    }
+
+    .rail-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+    }
+
+    .rail-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-bright);
+    }
+
+    .rail-btn.active {
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .rail-sep {
+      width: 16px;
+      height: 1px;
+      background: var(--border-hair);
+      margin: 2px 0;
+    }
+
+    /* Live vertical zoom slider (0.0 to 2.0) */
+    .zoom-slider-wrap {
+      height: 112px;
+      width: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #vertical-zoom-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 104px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      outline: none;
+      transform: rotate(-90deg);
+    }
+
+    #vertical-zoom-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--rose);
+      box-shadow: 0 0 10px rgba(232, 121, 168, 0.8);
+    }
+
+    #vertical-zoom-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--rose);
+      box-shadow: 0 0 10px rgba(232, 121, 168, 0.8);
+    }
+
+    /* ==================== BOTTOM LAYER & PLAYBACK BAR ==================== */
+    .bottom-wrap {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 32;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .bottom-wrap.hidden-stage {
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      pointer-events: none;
+    }
+
+    .layer-bar, .speed-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+    }
+
+    .layer-chip, .speed-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 999px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .layer-chip:hover, .speed-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .layer-chip.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .speed-btn.active {
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    /* ==================== 2D PROJECTED CORNER-BRACKET RETICLE ==================== */
+    #target-reticle {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 58px;
+      height: 58px;
+      margin-left: -29px;
+      margin-top: -29px;
+      pointer-events: none;
+      z-index: 22;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    #target-reticle.visible { opacity: 1; }
+
+    #target-reticle-label {
+      position: absolute;
+      left: 64px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--gold);
+      background: rgba(5, 7, 12, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* ==================== SINGLE-DRAWER PANEL MANAGER ==================== */
+    #drawer-panel {
+      position: fixed;
+      top: 70px;
+      right: 62px;
+      width: 372px;
+      max-width: calc(100vw - 84px);
+      max-height: calc(100vh - 146px);
+      border-radius: 16px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border-bright);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      z-index: 38;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateX(18px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #drawer-panel.open {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .drawer-header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border-hair);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .drawer-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .drawer-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+
+    .drawer-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hair);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--border-bright);
+    }
+
+    .drawer-body {
+      padding: 14px 16px 16px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #E2E8F0;
+    }
+
+    .drawer-body::-webkit-scrollbar { width: 5px; }
+    .drawer-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+
+    /* Minimized Restore Pill (Bottom-Left) */
+    #minimized-pill {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 39;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border-bright);
+      color: var(--gold);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    #minimized-pill.visible { display: inline-flex; }
+
+    /* Accordion Tiers (Target Lock 01 -> 04) */
+    .accordion-item {
+      border: 1px solid var(--border-hair);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      overflow: hidden;
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      padding: 9px 12px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .accordion-trigger:hover { background: rgba(255, 255, 255, 0.04); }
+
+    .acc-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--cyan);
+      margin-right: 8px;
+    }
+
+    .accordion-content {
+      display: none;
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border-hair);
+      font-size: 12px;
+      color: #CBD5E1;
+    }
+
+    .accordion-item.open .accordion-content { display: block; }
+
+    /* Badges & Tables */
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .badge-high { background: rgba(244, 63, 94, 0.18); color: #FB7185; border: 1px solid rgba(244, 63, 94, 0.4); }
+    .badge-med  { background: rgba(245, 158, 11, 0.18); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-low  { background: rgba(52, 211, 153, 0.16); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35); }
+
+    .ks-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .ks-table th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border-hair);
+      text-transform: uppercase;
+    }
+
+    .ks-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+
+    .ks-table tr.clickable-row:hover {
+      background: rgba(56, 189, 248, 0.09);
+    }
+
+    .risk-bar-track {
+      width: 54px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .risk-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hair);
+      background: rgba(4, 6, 10, 0.78);
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--cyan); }
+
+    .filter-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .mini-chip {
+      border: 1px solid var(--border-hair);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .mini-chip.active {
+      color: #fff;
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .neo-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hair);
+      background: rgba(255, 255, 255, 0.025);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.16s ease;
+    }
+
+    .neo-card:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.07);
+    }
+
+    .dropzone {
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      background: rgba(56, 189, 248, 0.04);
+      transition: all 0.18s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--emerald);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 60;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(8, 12, 20, 0.92);
+      border: 1px solid var(--border-bright);
+      color: var(--gold);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+    }
+
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Fallback Error Banner */
+    #webgl-error {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #030306;
+      color: #fff;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .nav-links { display: none; }
+      .stage-stepper { display: none; }
+      .hero-top-left { left: 18px; top: 72px; }
+      .stage-italic { right: 18px; bottom: 24px; }
+      .bottom-wrap { flex-direction: column; gap: 6px; bottom: 12px; max-width: 94vw; }
+      .layer-bar { overflow-x: auto; max-width: 92vw; }
+      #drawer-panel { right: 12px; left: 12px; width: auto; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- WebGL Canvas Container -->
+  <div id="webgl-container"></div>
+
+  <!-- WebGL Crash-Safe Fallback -->
+  <div id="webgl-error">
+    <div>
+      <h2 style="font-size:20px;margin-bottom:8px;">WebGL Renderer Unavailable</h2>
+      <p style="color:#94A3B8;font-size:13px;max-width:420px;">Your browser could not initialize a 3D WebGL context. Please enable hardware acceleration or open Kessler Shield in a modern desktop/mobile browser.</p>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <button id="btn-brand-home" class="brand-btn" title="Return to Stage 1 Vortex">
+      <span class="brand-orb"></span>
+      <span id="brand-wordmark" class="brand-title stage1-hidden">KESSLER SHIELD</span>
+    </button>
+
+    <!-- Interactive 4-Stage Stepper -->
+    <div class="stage-stepper" aria-label="4-Stage Navigation">
+      <button class="step-pill active" data-jump="1">01 Vortex</button>
+      <button class="step-pill" data-jump="2">02 Burst</button>
+      <button class="step-pill" data-jump="3">03 Earth</button>
+      <button class="step-pill" data-jump="4">04 Zoom</button>
+    </div>
+
+    <div class="topbar-right">
+      <nav class="nav-links">
+        <button class="nav-btn" data-open="traffic">Space Traffic</button>
+        <button class="nav-btn" data-open="asteroids">Asteroids</button>
+        <button class="nav-btn" data-open="risklab">Risk Lab</button>
+        <button class="nav-btn" data-open="methodology">Methodology</button>
+      </nav>
+      <button id="source-pill" class="status-pill demo" data-open="livedata" title="Inspect or hot-swap kessler_live.json">
+        <span class="status-dot"></span>
+        <span id="source-text">PREVIEW DATA</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Stage 1 & 2 Cinematic Overlay -->
+  <div id="stage-overlay">
+    <div class="hero-top-left">
+      <div id="stage-eyebrow" class="stage-eyebrow">01 &mdash; INTRODUCING</div>
+      <h1 id="stage-headline" class="stage-headline">KESSLER<br />SHIELD</h1>
+    </div>
+    <div id="stage-italic" class="stage-italic">AI - POWERED RADAR</div>
+  </div>
+
+  <div id="center-init-wrap">
+    <button id="btn-initialize" class="init-pill">Initialize</button>
+  </div>
+
+  <div id="scroll-hint">
+    <span class="scroll-label">SCROLL &uarr; TO ENTER</span>
+    <span class="scroll-line"></span>
+  </div>
+
+  <!-- Right-Edge Camera & Zoom Control Rail -->
+  <aside class="right-rail" aria-label="Camera Controls">
+    <button id="cam-in" class="rail-btn" title="Zoom In (+)">+</button>
+    <div class="zoom-slider-wrap" title="Master Zoom (0.0 Vortex to 2.0 Deep Zoom)">
+      <input id="vertical-zoom-slider" type="range" min="0" max="2" step="0.005" value="0" aria-label="Master Zoom Slider" />
+    </div>
+    <button id="cam-out" class="rail-btn" title="Zoom Out (-)">&minus;</button>
+    <div class="rail-sep"></div>
+    <button id="cam-rst" class="rail-btn" title="Reset Stage 3 Earth">RST</button>
+    <button id="cam-rot" class="rail-btn" title="Toggle Auto-Rotate">ROT</button>
+    <button id="cam-spr" class="rail-btn" title="Full 1 -> 2 -> 3 Dive">SPR</button>
+  </aside>
+
+  <!-- Bottom Layer Filter & Time-Warp Bar (Visible in Stages 3 & 4) -->
+  <div id="bottom-wrap" class="bottom-wrap hidden-stage">
+    <div class="layer-bar glass">
+      <button class="layer-chip active" data-layer="all">All</button>
+      <button class="layer-chip" data-layer="stations">Stations</button>
+      <button class="layer-chip" data-layer="debris">Debris</button>
+      <button class="layer-chip active" data-layer="spiral">Spiral</button>
+      <button class="layer-chip active" data-layer="lines">Lines</button>
+      <button class="layer-chip active" data-layer="neural">Neural</button>
+    </div>
+    <div class="speed-bar glass">
+      <button class="speed-btn active" data-speed="1">LIVE</button>
+      <button class="speed-btn" data-speed="100">100x</button>
+      <button class="speed-btn" data-speed="1000">1000x</button>
+    </div>
+  </div>
+
+  <!-- 2D Projected Corner-Bracket Target Reticle -->
+  <div id="target-reticle">
+    <svg width="58" height="58" viewBox="0 0 58 58" fill="none">
+      <path d="M4 16V4H16M42 4H54V16M54 42V54H42M16 54H4V42" stroke="#38BDF8" stroke-width="1.6" stroke-linecap="square"/>
+      <polygon points="29,11 47,29 29,47 11,29" stroke="#FFF5E4" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.75"/>
+      <circle cx="29" cy="29" r="2.2" fill="#FB7185"/>
+    </svg>
+    <div id="target-reticle-label">TARGET LOCK</div>
+  </div>
+
+  <!-- Strict Single-Drawer Panel -->
+  <section id="drawer-panel" aria-live="polite">
+    <div class="drawer-header">
+      <div>
+        <div id="drawer-eyebrow" class="drawer-eyebrow">TARGET LOCK</div>
+        <h2 id="drawer-title" class="drawer-title">SPACE TRAFFIC</h2>
+      </div>
+      <div class="drawer-actions">
+        <button id="drawer-min" class="icon-btn" title="Minimize">&mdash;</button>
+        <button id="drawer-close" class="icon-btn" title="Close (Esc)">&times;</button>
+      </div>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </section>
+
+  <!-- Minimized Drawer Restore Pill -->
+  <button id="minimized-pill" title="Restore Panel">
+    <span class="status-dot" style="color:var(--cyan);"></span>
+    <span id="minimized-label">RESTORE PANEL</span>
+  </button>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- =========================================================================
+       KESSLER SHIELD — MAIN ES MODULE
+       SECTION B: Secondary Data Adapter (kessler_live.json contract)
+       SECTION A: Primary Frozen Engine (Lock-Free masterZ 0..2 + Three.js 0.170)
+       ========================================================================= -->
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+    // =========================================================================
+    // SECTION B: SECONDARY DATA ADAPTER (kessler_live.json Contract & Preview)
+    // =========================================================================
+    const EARTH_KM = 6371.0;
+
+    function buildPreviewDataset() {
+      const satNames = [
+        'ISS (ZARYA)', 'CSS (TIANHE)', 'STARLINK-3142', 'STARLINK-4819', 'STARLINK-5201',
+        'COSMOS 2251 DEB', 'COSMOS 2251 DEB #41', 'COSMOS 2251 DEB #88', 'FENGYUN 1C DEB',
+        'IRIDIUM 33 DEB', 'NOAA-19', 'SENTINEL-2A', 'HUBBLE (HST)', 'STARLINK-6012',
+        'COSMOS 2251 DEB #104', 'STARLINK-2990', 'TERRA', 'AQUA', 'SL-16 R/B', 'STARLINK-7105'
+      ];
+
+      // Generate 20 realistic scored threats with 3D orbits and maneuver curves
+      const threats = [];
+      for (let i = 0; i < 20; i++) {
+        const isHigh = i < 7;
+        const isMed = i >= 7 && i < 14;
+        const missKm = isHigh ? +(0.38 + i * 0.24).toFixed(2) : (isMed ? +(2.4 + (i - 7) * 0.65).toFixed(2) : +(8.5 + (i - 14) * 2.1).toFixed(2));
+        const pc = isHigh ? +(0.042 * Math.exp(-i * 0.34)).toFixed(5) : (isMed ? +(0.0028 * Math.exp(-(i - 7) * 0.28)).toFixed(6) : +(0.00004 * Math.exp(-(i - 14) * 0.25)).toFixed(7));
+        const relVel = +(8.4 + (i * 1.17) % 6.2).toFixed(2);
+        const risk = isHigh ? 'HIGH' : (isMed ? 'MEDIUM' : 'LOW');
+
+        const incA = 0.45 + (i * 0.29) % 1.1;
+        const raanA = (i * 0.72) % (Math.PI * 2);
+        const radA = 1.09 + (i % 5) * 0.032;
+
+        const incB = incA + 0.36;
+        const raanB = raanA + 0.55;
+        const radB = radA + 0.008;
+
+        const orbitA = [];
+        const orbitB = [];
+        const steps = 40;
+        for (let s = 0; s <= steps; s++) {
+          const u = (s / steps) * Math.PI * 2;
+          const xA = radA * (Math.cos(raanA) * Math.cos(u) - Math.sin(raanA) * Math.sin(u) * Math.cos(incA));
+          const zA = radA * (Math.sin(raanA) * Math.cos(u) + Math.cos(raanA) * Math.sin(u) * Math.cos(incA));
+          const yA = radA * (Math.sin(u) * Math.sin(incA));
+          orbitA.push([+(xA * EARTH_KM).toFixed(1), +(yA * EARTH_KM).toFixed(1), +(zA * EARTH_KM).toFixed(1)]);
+
+          const uB = u + 0.14;
+          const xB = radB * (Math.cos(raanB) * Math.cos(uB) - Math.sin(raanB) * Math.sin(uB) * Math.cos(incB));
+          const zB = radB * (Math.sin(raanB) * Math.cos(uB) + Math.cos(raanB) * Math.sin(uB) * Math.cos(incB));
+          const yB = radB * (Math.sin(uB) * Math.sin(incB));
+          orbitB.push([+(xB * EARTH_KM).toFixed(1), +(yB * EARTH_KM).toFixed(1), +(zB * EARTH_KM).toFixed(1)]);
+        }
+
+        const maneuverCurve = [];
+        for (let dv = 0; dv <= 10; dv++) {
+          const deltaV = +(dv * 0.25).toFixed(2);
+          const newMiss = +(missKm + deltaV * 3.85).toFixed(2);
+          const newPc = +(pc * Math.exp(-deltaV * 2.15)).toFixed(7);
+          maneuverCurve.push({ delta_v_ms: deltaV, miss_km: newMiss, pc: newPc });
+        }
+
+        threats.push({
+          id: `CONJ-${1001 + i}`,
+          sat_a: satNames[i % satNames.length],
+          sat_b: satNames[(i + 5) % satNames.length],
+          norad_a: 25544 + i * 17,
+          norad_b: 34454 + i * 29,
+          miss_km: missKm,
+          rel_vel_kms: relVel,
+          pc,
+          risk_level: risk,
+          tca_utc: `2026-12-21T${String((i * 2) % 24).padStart(2, '0')}:${String((i * 13) % 60).padStart(2, '0')}:00Z`,
+          orbit_a: orbitA,
+          orbit_b: orbitB,
+          maneuver_curve: maneuverCurve
+        });
+      }
+
+      // Generate 517 LEO snapshot objects
+      const leoSnapshot = [];
+      for (let i = 0; i < 517; i++) {
+        const type = i < 12 ? 'station' : (i < 310 ? 'active' : (i < 497 ? 'debris' : 'high'));
+        const r = 1.07 + (i * 0.00048) + ((i % 7) * 0.012);
+        const theta = (i * 2.399963) % (Math.PI * 2);
+        const phi = Math.acos(1 - 2 * ((i + 0.5) / 517));
+        leoSnapshot.push({
+          id: 40000 + i,
+          name: type === 'station' ? `STATION-${i + 1}` : (type === 'debris' ? `COSMOS-DEB-${i}` : `STARLINK-${1000 + i}`),
+          type,
+          x: +(r * Math.sin(phi) * Math.cos(theta) * EARTH_KM).toFixed(1),
+          y: +(r * Math.cos(phi) * EARTH_KM).toFixed(1),
+          z: +(r * Math.sin(phi) * Math.sin(theta) * EARTH_KM).toFixed(1)
+        });
+      }
+
+      // Generate 15 NASA Near-Earth Asteroids
+      const neoNames = [
+        '(2026 XR4)', '(2026 YB1)', '99942 Apophis', '(2025 QM9)', '(2026 AA7)',
+        '(2024 MK)', '(2026 CD2)', '(2025 VZ8)', '(2026 EF11)', '(2023 DZ2)',
+        '(2026 GH5)', '(2025 NT3)', '(2026 JK0)', '(2024 YR4)', '(2026 LM8)'
+      ];
+      const asteroids = neoNames.map((name, idx) => ({
+        id: `NEO-${202600 + idx}`,
+        name,
+        diameter_m: Math.round(28 + ((idx * 47) % 340)),
+        rel_vel_kms: +(6.8 + ((idx * 2.3) % 18.4)).toFixed(2),
+        miss_lunar: +(1.2 + ((idx * 1.45) % 14.5)).toFixed(2),
+        hazardous: idx === 0 || idx === 2 || idx === 13,
+        approach_utc: `2026-12-${String(21 + (idx % 9)).padStart(2, '0')}T14:22:00Z`
+      }));
+
+      return {
+        meta: {
+          generated_utc: new Date().toISOString(),
+          catalog_count: 517,
+          conjunction_count: 94,
+          high_risk_count: 20,
+          neo_count: 15,
+          sigma_km: 1.5,
+          rc_km: 0.5,
+          rf_accuracy_pct: 99.5
+        },
+        leo_snapshot: leoSnapshot,
+        threats,
+        asteroids
+      };
+    }
+
+    function normalizePayload(raw) {
+      const fallback = buildPreviewDataset();
+      const meta = Object.assign({}, fallback.meta, raw.meta || {});
+      const threats = Array.isArray(raw.threats) && raw.threats.length ? raw.threats : fallback.threats;
+      const asteroids = Array.isArray(raw.asteroids) && raw.asteroids.length ? raw.asteroids : fallback.asteroids;
+      const leoSnapshot = Array.isArray(raw.leo_snapshot) && raw.leo_snapshot.length ? raw.leo_snapshot : fallback.leo_snapshot;
+      meta.catalog_count = meta.catalog_count || leoSnapshot.length;
+      meta.neo_count = asteroids.length;
+      return { meta, threats, asteroids, leo_snapshot: leoSnapshot };
+    }
+
+    // =========================================================================
+    // SECTION A: PRIMARY FROZEN ENGINE (Lock-Free masterZ 0..2 + Three.js 0.170)
+    // =========================================================================
+    let dataModel = normalizePayload(buildPreviewDataset());
+
+    // Single continuous zoom coordinate: 0.0 (Vortex) -> 0.48 (Burst) -> 1.0 (Earth) -> 2.0 (Deep Zoom)
+    const state = {
+      sourceMode: 'demo',
+      currentZ: 0.0,
+      targetZ: 0.0,
+      currentYaw: 0.42,
+      targetYaw: 0.42,
+      currentPitch: 0.24,
+      targetPitch: 0.24,
+      autoRotate: false,
+      isDragging: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      pointerDownX: 0,
+      pointerDownY: 0,
+      speed: 1,
+      diveAnim: null,          // Optional smooth SPR dive animation
+      slingshotTarget: null,   // THREE.Vector3 when locked to a specific asteroid/conjunction
+      currentLookAt: new THREE.Vector3(0, 0, 0),
+      activeDrawer: null,
+      minimized: false,
+      lockedTarget: null,      // { kind: 'threat'|'asteroid', index, worldPos, label }
+      hoverObj: null,
+      nudgeDv: 0,
+      selectedThreatIdx: 0,
+      trafficFilter: 'ALL',
+      trafficQuery: '',
+      layers: {
+        all: true,
+        stations: false,
+        debris: false,
+        spiral: true,
+        lines: true,
+        neural: true
+      }
+    };
+
+    const container = document.getElementById('webgl-container');
+    let renderer, scene, camera;
+
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x030306, 1);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.05, 180);
+      camera.position.set(0, 12.2, 0.05);
+      camera.lookAt(0, 0, 0);
+    } catch (err) {
+      document.getElementById('webgl-error').style.display = 'flex';
+      throw err;
+    }
+
+    // Subtle deep background starfield
+    {
+      const starCount = 1600;
+      const pos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const r = 45 + Math.random() * 55;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+        pos[i * 3 + 1] = r * Math.cos(ph);
+        pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color: 0xCBD5E1, size: 0.14, transparent: true, opacity: 0.45, depthWrite: false });
+      scene.add(new THREE.Points(geo, mat));
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. 24,000-PARTICLE 4-ARM SPIRAL GALAXY -> SWEEPING EARTH RIBBON (GLSL)
+    // -------------------------------------------------------------------------
+    const PARTICLE_COUNT = 24000;
+    const fxUniforms = {
+      uTime: { value: 0 },
+      uMorph: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+    };
+
+    const spiralGeo = new THREE.BufferGeometry();
+    const posA = new Float32Array(PARTICLE_COUNT * 3); // Stage 1/2: 4-arm logarithmic spiral
+    const posB = new Float32Array(PARTICLE_COUNT * 3); // Stage 3/4: sweeping tilted elliptical Earth ribbon
+    const colors = new Float32Array(PARTICLE_COUNT * 3);
+    const sizes = new Float32Array(PARTICLE_COUNT);
+    const phases = new Float32Array(PARTICLE_COUNT);
+
+    const cGold = new THREE.Color('#FFF5E4');
+    const cRose = new THREE.Color('#E879A8');
+    const cViolet = new THREE.Color('#8B5CF6');
+    const cCobalt = new THREE.Color('#3B82F6');
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const arm = i % 4;
+      const t = Math.pow(Math.random(), 0.72); // 0..1 radial
+      const radius = 0.45 + t * 5.6;
+      const armAngle = (arm / 4) * Math.PI * 2;
+      const spin = radius * 0.88;
+      const spread = (0.14 + t * 0.55) * (Math.random() - 0.5);
+      const angle = armAngle + spin + spread;
+
+      // Stage 1/2 position
+      const x1 = Math.cos(angle) * radius;
+      const z1 = Math.sin(angle) * radius;
+      const y1 = (Math.random() - 0.5) * (0.28 * (1.0 - t * 0.55));
+      posA[i * 3] = x1;
+      posA[i * 3 + 1] = y1;
+      posA[i * 3 + 2] = z1;
+
+      // Stage 3/4 sweeping tilted elliptical ribbon around Earth
+      const r2 = 1.48 + t * 2.55 + (Math.random() - 0.5) * 0.24;
+      const ang2 = angle * 1.15;
+      const rx = Math.cos(ang2) * r2 * 1.24;
+      const rz = Math.sin(ang2) * r2 * 0.92;
+      const ry = Math.sin(ang2 * 1.0 + 0.5) * 0.34 + (Math.random() - 0.5) * 0.14;
+      // Slight tilt
+      const tilt = 0.28;
+      posB[i * 3] = rx;
+      posB[i * 3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt);
+      posB[i * 3 + 2] = ry * Math.sin(tilt) + rz * Math.cos(tilt);
+
+      // Color gradient: champagne-gold -> rose-magenta -> violet -> cobalt
+      if (t < 0.25) tmpCol.lerpColors(cGold, cRose, t / 0.25);
+      else if (t < 0.62) tmpCol.lerpColors(cRose, cViolet, (t - 0.25) / 0.37);
+      else tmpCol.lerpColors(cViolet, cCobalt, (t - 0.62) / 0.38);
+
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+
+      sizes[i] = 1.2 + Math.random() * 2.4;
+      phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    spiralGeo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
+    spiralGeo.setAttribute('aTarget', new THREE.BufferAttribute(posB, 3));
+    spiralGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    spiralGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    spiralGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+    const spiralMat = new THREE.ShaderMaterial({
+      uniforms: fxUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aTarget;
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uMorph;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          vec3 p = mix(position, aTarget, uMorph);
+          float rotSpeed = mix(0.085, 0.045, uMorph);
+          float ang = uTime * rotSpeed;
+          float ca = cos(ang);
+          float sa = sin(ang);
+          p.xz = mat2(ca, -sa, sa, ca) * p.xz;
+
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+          gl_PointSize = clamp((aSize * uPixelRatio * 14.5) / max(-mvPos.z, 1.2), 1.0, 9.0);
+          vColor = aColor;
+          vAlpha = (0.58 + 0.34 * sin(uTime * 1.4 + aPhase)) * mix(0.95, 0.72, uMorph);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float soft = pow(1.0 - d * 2.0, 1.65);
+          gl_FragColor = vec4(vColor, soft * vAlpha);
+        }
+      `
+    });
+    const spiralPoints = new THREE.Points(spiralGeo, spiralMat);
+    scene.add(spiralPoints);
+
+    // -------------------------------------------------------------------------
+    // 2. STAGE 1 CLEAN CALIBRATION RINGS (2 whisper-thin rings + 4 '+' ticks)
+    // -------------------------------------------------------------------------
+    const stage1Group = new THREE.Group();
+    const stage1Mats = [];
+    function makeCircleRing(radius, colorHex, baseOpacity) {
+      const pts = [];
+      for (let i = 0; i <= 128; i++) {
+        const a = (i / 128) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: baseOpacity, depthWrite: false });
+      stage1Mats.push({ mat, base: baseOpacity });
+      return new THREE.Line(geo, mat);
+    }
+    stage1Group.add(makeCircleRing(3.35, 0xFFF5E4, 0.12));
+    stage1Group.add(makeCircleRing(5.45, 0x8B5CF6, 0.11));
+
+    // 4 tiny '+' cross ticks
+    {
+      const tickPts = [];
+      const r = 5.45;
+      const s = 0.14;
+      [[r, 0], [-r, 0], [0, r], [0, -r]].forEach(([cx, cz]) => {
+        tickPts.push(new THREE.Vector3(cx - s, 0, cz), new THREE.Vector3(cx + s, 0, cz));
+        tickPts.push(new THREE.Vector3(cx, 0, cz - s), new THREE.Vector3(cx, 0, cz + s));
+      });
+      const mat = new THREE.LineBasicMaterial({ color: 0xFFF5E4, transparent: true, opacity: 0.35, depthWrite: false });
+      stage1Mats.push({ mat, base: 0.35 });
+      stage1Group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tickPts), mat));
+    }
+    scene.add(stage1Group);
+
+    // -------------------------------------------------------------------------
+    // 3. STAGE 2 SQUARE MICRO-FRAGMENT BURST (1,800 pixels) + HORIZON + 9 ARCS
+    // -------------------------------------------------------------------------
+    const stage2Group = new THREE.Group();
+    const burstUniforms = {
+      uTime: { value: 0 },
+      uBurst: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
+    };
+
+    const BURST_COUNT = 1800;
+    const bPos = new Float32Array(BURST_COUNT * 3);
+    const bCol = new Float32Array(BURST_COUNT * 3);
+    const bSize = new Float32Array(BURST_COUNT);
+    const palette2 = [new THREE.Color('#E879A8'), new THREE.Color('#F472B6'), new THREE.Color('#8B5CF6'), new THREE.Color('#38BDF8')];
+
+    for (let i = 0; i < BURST_COUNT; i++) {
+      const r = 1.4 + Math.random() * 5.8;
+      const a = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.5) * 3.1;
+      bPos[i * 3] = Math.cos(a) * r;
+      bPos[i * 3 + 1] = y;
+      bPos[i * 3 + 2] = Math.sin(a) * r;
+
+      const c = palette2[i % palette2.length];
+      bCol[i * 3] = c.r;
+      bCol[i * 3 + 1] = c.g;
+      bCol[i * 3 + 2] = c.b;
+      bSize[i] = 2.4 + Math.random() * 4.2;
+    }
+
+    const burstGeo = new THREE.BufferGeometry();
+    burstGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+    burstGeo.setAttribute('aColor', new THREE.BufferAttribute(bCol, 3));
+    burstGeo.setAttribute('aSize', new THREE.BufferAttribute(bSize, 1));
+
+    const burstMat = new THREE.ShaderMaterial({
+      uniforms: burstUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        uniform float uTime;
+        uniform float uBurst;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position * (0.72 + 0.36 * uBurst);
+          float ang = uTime * 0.06;
+          p.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp((aSize * uPixelRatio * 12.0) / max(-mv.z, 1.5), 1.5, 9.5);
+          vColor = aColor;
+          vAlpha = uBurst * 0.85;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          // Crisp square pixel fragment
+          gl_FragColor = vec4(vColor, vAlpha);
+        }
+      `
+    });
+    stage2Group.add(new THREE.Points(burstGeo, burstMat));
+
+    // 1 Graduated elliptical horizon tick ring + 9 sparse curved Bezier filaments
+    const stage2LineMats = [];
+    {
+      const ringPts = [];
+      const tickPts = [];
+      const rx = 5.4, rz = 4.6;
+      for (let i = 0; i <= 144; i++) {
+        const a = (i / 144) * Math.PI * 2;
+        ringPts.push(new THREE.Vector3(Math.cos(a) * rx, 0, Math.sin(a) * rz));
+        if (i % 3 === 0) {
+          const len = i % 12 === 0 ? 0.18 : 0.08;
+          tickPts.push(
+            new THREE.Vector3(Math.cos(a) * rx, 0, Math.sin(a) * rz),
+            new THREE.Vector3(Math.cos(a) * (rx + len), 0, Math.sin(a) * (rz + len))
+          );
+        }
+      }
+      const rMat = new THREE.LineBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.25, depthWrite: false });
+      const tMat = new THREE.LineBasicMaterial({ color: 0xFFF5E4, transparent: true, opacity: 0.30, depthWrite: false });
+      stage2LineMats.push({ mat: rMat, base: 0.25 }, { mat: tMat, base: 0.30 });
+      stage2Group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), rMat));
+      stage2Group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tickPts), tMat));
+
+      // 9 clean sparse curved Bezier neural filaments
+      for (let k = 0; k < 9; k++) {
+        const a1 = (k / 9) * Math.PI * 2;
+        const a2 = a1 + 1.15;
+        const p0 = new THREE.Vector3(Math.cos(a1) * 2.1, (k % 2 ? 0.35 : -0.35), Math.sin(a1) * 2.1);
+        const p2 = new THREE.Vector3(Math.cos(a2) * 4.5, (k % 2 ? -0.25 : 0.45), Math.sin(a2) * 3.9);
+        const p1 = new THREE.Vector3((p0.x + p2.x) * 0.5, (k % 2 ? 1.15 : -0.95), (p0.z + p2.z) * 0.5);
+        const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+        const fMat = new THREE.LineBasicMaterial({ color: k % 3 === 0 ? 0xE879A8 : 0x38BDF8, transparent: true, opacity: 0.34, depthWrite: false });
+        stage2LineMats.push({ mat: fMat, base: 0.34 });
+        stage2Group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(28)), fMat));
+      }
+    }
+    scene.add(stage2Group);
+
+    // -------------------------------------------------------------------------
+    // 4. STAGE 3 & 4 DARK RIM-LIT EARTH (Procedural 2K Night Lights + UTC Sun)
+    // -------------------------------------------------------------------------
+    function createProceduralEarthTextures() {
+      const w = 1024, h = 512;
+      const dayCanvas = document.createElement('canvas');
+      dayCanvas.width = w; dayCanvas.height = h;
+      const dCtx = dayCanvas.getContext('2d');
+      dCtx.fillStyle = '#071022';
+      dCtx.fillRect(0, 0, w, h);
+
+      const nightCanvas = document.createElement('canvas');
+      nightCanvas.width = w; nightCanvas.height = h;
+      const nCtx = nightCanvas.getContext('2d');
+      nCtx.fillStyle = '#02040A';
+      nCtx.fillRect(0, 0, w, h);
+
+      // Stylized procedural continent blobs & golden city clusters
+      const continents = [
+        [240, 180, 120, 72], [305, 315, 72, 96], [520, 165, 115, 62],
+        [545, 290, 82, 105], [700, 195, 155, 85], [815, 345, 72, 52]
+      ];
+      continents.forEach(([cx, cy, rx, ry]) => {
+        const g = dCtx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(rx, ry));
+        g.addColorStop(0, '#162844');
+        g.addColorStop(0.7, '#0E1C32');
+        g.addColorStop(1, 'rgba(7,16,34,0)');
+        dCtx.fillStyle = g;
+        dCtx.beginPath();
+        dCtx.ellipse(cx, cy, rx, ry, 0.18, 0, Math.PI * 2);
+        dCtx.fill();
+
+        // Golden night city lights inside continents
+        for (let c = 0; c < 130; c++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Math.sqrt(Math.random());
+          const lx = cx + Math.cos(ang) * rx * rad * 0.82;
+          const ly = cy + Math.sin(ang) * ry * rad * 0.82;
+          const sz = Math.random() > 0.85 ? 2.1 : 1.1;
+          nCtx.fillStyle = Math.random() > 0.3 ? 'rgba(255, 224, 155, 0.85)' : 'rgba(255, 182, 92, 0.72)';
+          nCtx.fillRect(lx, ly, sz, sz);
+        }
+      });
+
+      const dayTex = new THREE.CanvasTexture(dayCanvas);
+      const nightTex = new THREE.CanvasTexture(nightCanvas);
+      dayTex.wrapS = nightTex.wrapS = THREE.RepeatWrapping;
+      return { dayTex, nightTex };
+    }
+
+    const { dayTex, nightTex } = createProceduralEarthTextures();
+
+    // Compute live UTC solar direction
+    function getUtcSunDir() {
+      const now = new Date();
+      const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60;
+      const lon = ((12 - utcHours) / 24) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(lon), 0.28, Math.sin(lon)).normalize();
+    }
+
+    const earthUniforms = {
+      uDayMap: { value: dayTex },
+      uNightMap: { value: nightTex },
+      uSunDir: { value: getUtcSunDir() },
+      uOpacity: { value: 0.0 }
+    };
+
+    const earthGroup = new THREE.Group();
+    const earthMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 64, 64),
+      new THREE.ShaderMaterial({
+        uniforms: earthUniforms,
+        transparent: true,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalWorld;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - worldPos.xyz);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uDayMap;
+          uniform sampler2D uNightMap;
+          uniform vec3 uSunDir;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalWorld;
+          varying vec3 vViewDir;
+          void main() {
+            vec3 N = normalize(vNormalWorld);
+            vec3 V = normalize(vViewDir);
+            float ndl = dot(N, normalize(uSunDir));
+            float dayFactor = smoothstep(-0.18, 0.26, ndl);
+
+            vec3 dayCol = texture2D(uDayMap, vUv).rgb * (0.45 + 0.75 * max(ndl, 0.0));
+            vec3 nightCol = texture2D(uNightMap, vUv).rgb * 1.45;
+            vec3 base = mix(nightCol, dayCol, dayFactor);
+
+            // Razor-thin silver-white atmospheric Fresnel crescent rim glow
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+            float sunRim = smoothstep(-0.35, 0.55, ndl) * 0.85 + 0.25;
+            vec3 rimColor = mix(vec3(0.45, 0.72, 1.0), vec3(0.98, 0.96, 1.0), fresnel);
+            vec3 finalCol = base + rimColor * fresnel * sunRim * 1.35;
+
+            gl_FragColor = vec4(finalCol, uOpacity);
+          }
+        `
+      })
+    );
+    earthGroup.add(earthMesh);
+
+    // Safe async NASA Blue Marble texture upgrade (falls back cleanly to procedural if offline)
+    const texLoader = new THREE.TextureLoader();
+    texLoader.setCrossOrigin('anonymous');
+    texLoader.load(
+      'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg',
+      (tex) => { tex.colorSpace = THREE.SRGBColorSpace; earthUniforms.uDayMap.value = tex; },
+      undefined,
+      () => {}
+    );
+    texLoader.load(
+      'https://unpkg.com/three-globe/example/img/earth-night.jpg',
+      (tex) => { tex.colorSpace = THREE.SRGBColorSpace; earthUniforms.uNightMap.value = tex; },
+      undefined,
+      () => {}
+    );
+
+    // Stage 4 Whisper-Thin Dashed Polar Meridian & Latitude Grid (fades in ONLY for currentZ > 1.32)
+    const polarMat = new THREE.LineBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.0, depthWrite: false });
+    {
+      const pts = [];
+      const R = 1.018;
+      // Meridians
+      for (let m = 0; m < 12; m++) {
+        const lon = (m / 12) * Math.PI * 2;
+        for (let s = 0; s < 48; s += 2) {
+          const lat1 = (s / 48) * Math.PI - Math.PI / 2;
+          const lat2 = ((s + 1) / 48) * Math.PI - Math.PI / 2;
+          pts.push(
+            new THREE.Vector3(R * Math.cos(lat1) * Math.cos(lon), R * Math.sin(lat1), R * Math.cos(lat1) * Math.sin(lon)),
+            new THREE.Vector3(R * Math.cos(lat2) * Math.cos(lon), R * Math.sin(lat2), R * Math.cos(lat2) * Math.sin(lon))
+          );
+        }
+      }
+      // Latitude rings
+      [-60, -30, 0, 30, 60].forEach((deg) => {
+        const lat = (deg * Math.PI) / 180;
+        const cr = R * Math.cos(lat);
+        const cy = R * Math.sin(lat);
+        for (let s = 0; s < 72; s += 2) {
+          const a1 = (s / 72) * Math.PI * 2;
+          const a2 = ((s + 1) / 72) * Math.PI * 2;
+          pts.push(new THREE.Vector3(cr * Math.cos(a1), cy, cr * Math.sin(a1)), new THREE.Vector3(cr * Math.cos(a2), cy, cr * Math.sin(a2)));
+        }
+      });
+      earthGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), polarMat));
+    }
+    scene.add(earthGroup);
+
+    // -------------------------------------------------------------------------
+    // 5. STAGE 3 SPARSE ORBITAL SHELLS + EQUATORIAL TICK RING + LIVE DATA LAYER
+    // -------------------------------------------------------------------------
+    const stage3LinesGroup = new THREE.Group();
+    function addSparseShell(radius, tiltX, tiltZ, colorHex, opacity) {
+      const pts = [];
+      for (let i = 0; i <= 128; i++) {
+        const a = (i / 128) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+      }
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false })
+      );
+      line.rotation.set(tiltX, 0, tiltZ);
+      stage3LinesGroup.add(line);
+    }
+    addSparseShell(1.42, 0.14, 0.08, 0x38BDF8, 0.32); // Ice-cyan
+    addSparseShell(1.78, -0.22, 0.15, 0x34D399, 0.24); // Emerald
+    addSparseShell(2.18, 0.08, -0.18, 0xFFF5E4, 0.18); // Subtle white-gold
+
+    // 1 Crisp graduated equatorial tick ring
+    {
+      const tPts = [];
+      const r = 1.24;
+      for (let i = 0; i < 120; i++) {
+        const a = (i / 120) * Math.PI * 2;
+        const len = i % 10 === 0 ? 0.07 : 0.03;
+        tPts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), new THREE.Vector3(Math.cos(a) * (r + len), 0, Math.sin(a) * (r + len)));
+      }
+      stage3LinesGroup.add(new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(tPts),
+        new THREE.LineBasicMaterial({ color: 0xFFF5E4, transparent: true, opacity: 0.28, depthWrite: false })
+      ));
+    }
+    scene.add(stage3LinesGroup);
+
+    // Dynamic Data Layer (Catalog dots, KDTree threat arcs, 15 clickable NEOs)
+    const dataGroup = new THREE.Group();
+    scene.add(dataGroup);
+
+    let catalogClouds = {};
+    let threatArcs = [];
+    let astMeshes = [];
+    let pickables = [];
+
+    // Subtle lighting for 3D rocky asteroids
+    const dirLight = new THREE.DirectionalLight(0xFFF5E4, 1.8);
+    dirLight.position.set(6, 4, 8);
+    scene.add(dirLight);
+    scene.add(new THREE.AmbientLight(0x475569, 0.75));
+
+    function makeRockyAsteroidGeo(seed) {
+      const geo = new THREE.IcosahedronGeometry(1, 2);
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n = 1.0 + 0.18 * Math.sin(v.x * 3.4 + seed) * Math.cos(v.y * 2.9 - seed) + 0.11 * Math.sin(v.z * 4.7 + seed * 1.7);
+        v.multiplyScalar(n);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function clearGroup(grp) {
+      while (grp.children.length) {
+        const child = grp.children[0];
+        grp.remove(child);
+      }
+    }
+
+    function rebuildDataLayer() {
+      clearGroup(dataGroup);
+      catalogClouds = {};
+      threatArcs = [];
+      astMeshes = [];
+      pickables = [];
+
+      // 1. Color-coded LEO catalog dots
+      const buckets = { station: [], active: [], debris: [], high: [] };
+      dataModel.leo_snapshot.forEach((o) => {
+        const k = buckets[o.type] ? o.type : 'active';
+        buckets[k].push(o.x / EARTH_KM, o.y / EARTH_KM, o.z / EARTH_KM);
+      });
+      const colMap = { station: 0x38BDF8, active: 0x34D399, debris: 0xF59E0B, high: 0xFB7185 };
+      const szMap = { station: 0.042, active: 0.024, debris: 0.026, high: 0.036 };
+      Object.keys(buckets).forEach((k) => {
+        if (!buckets[k].length) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(buckets[k], 3));
+        const mat = new THREE.PointsMaterial({ color: colMap[k], size: szMap[k], transparent: true, opacity: 0.88, depthWrite: false });
+        const pts = new THREE.Points(geo, mat);
+        catalogClouds[k] = pts;
+        dataGroup.add(pts);
+      });
+
+      // 2. Curved KDTree conjunction arcs + clickable TCA nodes
+      dataModel.threats.forEach((th, idx) => {
+        const isTop3 = idx < 3;
+        const rawA = th.orbit_a || [];
+        const pts = rawA.length >= 2
+          ? rawA.map((p) => new THREE.Vector3(p[0] / EARTH_KM, p[1] / EARTH_KM, p[2] / EARTH_KM))
+          : [new THREE.Vector3(1.15, 0.2, 0), new THREE.Vector3(0, 1.15, 0.2)];
+
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: th.risk_level === 'HIGH' ? 0xFB7185 : (th.risk_level === 'MEDIUM' ? 0xF59E0B : 0x38BDF8),
+          transparent: true,
+          opacity: isTop3 ? 0.68 : 0.22,
+          depthWrite: false
+        });
+        const line = new THREE.Line(lineGeo, lineMat);
+        dataGroup.add(line);
+
+        const tcaPos = pts[Math.floor(pts.length * 0.25)].clone();
+        const nodeMat = new THREE.MeshBasicMaterial({ color: th.risk_level === 'HIGH' ? 0xFB7185 : 0x38BDF8 });
+        const node = new THREE.Mesh(new THREE.SphereGeometry(isTop3 ? 0.032 : 0.022, 12, 12), nodeMat);
+        node.position.copy(tcaPos);
+        dataGroup.add(node);
+
+        // Generous invisible hit sphere for easy clicking
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.copy(tcaPos);
+        hit.userData = { pickType: 'threat', index: idx, label: `${th.sat_a} × ${th.sat_b}` };
+        dataGroup.add(hit);
+        pickables.push(hit);
+
+        threatArcs.push({ line, node, hit, basePts: pts.map((p) => p.clone()), isTop3, threat: th });
+      });
+
+      // 3. 15 Clickable spinning rocky 3D NASA NEOs (index 0 = prominent foreground hero asteroid)
+      dataModel.asteroids.forEach((neo, idx) => {
+        const isHero = idx === 0;
+        const radius = isHero ? 0.14 : (0.045 + (idx % 4) * 0.015);
+        const mesh = new THREE.Mesh(
+          makeRockyAsteroidGeo(idx * 2.1 + 1.3),
+          new THREE.MeshStandardMaterial({
+            color: neo.hazardous ? 0xB8A69E : 0x8E99A8,
+            roughness: 0.88,
+            metalness: 0.12
+          })
+        );
+        mesh.scale.setScalar(radius);
+
+        const angle = isHero ? 2.55 : (idx * 0.92 + 0.4);
+        const dist = isHero ? 2.35 : (2.65 + (idx % 5) * 0.34);
+        const yOff = isHero ? -0.32 : Math.sin(idx * 1.4) * 0.72;
+        mesh.position.set(Math.cos(angle) * dist, yOff, Math.sin(angle) * dist);
+        dataGroup.add(mesh);
+
+        // Subtle diamond reticle around foreground hero asteroid
+        if (isHero) {
+          const d = 0.24;
+          const dPts = [
+            new THREE.Vector3(0, d, 0), new THREE.Vector3(d, 0, 0),
+            new THREE.Vector3(0, -d, 0), new THREE.Vector3(-d, 0, 0), new THREE.Vector3(0, d, 0)
+          ];
+          const diamond = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(dPts),
+            new THREE.LineBasicMaterial({ color: 0xFFF5E4, transparent: true, opacity: 0.55 })
+          );
+          mesh.add(diamond);
+        }
+
+        // Generous hit sphere
+        const hit = new THREE.Mesh(new THREE.SphereGeometry(isHero ? 0.28 : 0.16, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.copy(mesh.position);
+        hit.userData = { pickType: 'asteroid', index: idx, label: neo.name };
+        dataGroup.add(hit);
+        pickables.push(hit);
+
+        astMeshes.push({ mesh, hit, neo, isHero, angle, dist, yOff, speed: 0.04 + (idx % 4) * 0.014 });
+      });
+
+      applyLayerState();
+    }
+
+    function applyLayerState() {
+      const L = state.layers;
+      if (catalogClouds.station) catalogClouds.station.visible = L.all || L.stations;
+      if (catalogClouds.active)  catalogClouds.active.visible  = L.all;
+      if (catalogClouds.debris)  catalogClouds.debris.visible  = L.all || L.debris;
+      if (catalogClouds.high)    catalogClouds.high.visible    = L.all || L.debris || L.neural;
+
+      spiralPoints.visible = L.spiral || state.currentZ < 0.85;
+      stage3LinesGroup.visible = L.lines && state.currentZ > 0.62;
+
+      const lockedIdx = state.lockedTarget?.kind === 'threat' ? state.lockedTarget.index : -1;
+      threatArcs.forEach((a, i) => {
+        const show = (L.neural && (a.isTop3 || i === lockedIdx || state.activeDrawer === 'traffic')) || i === lockedIdx;
+        a.line.visible = show && state.currentZ > 0.62;
+        a.node.visible = show && state.currentZ > 0.62;
+        a.line.material.opacity = i === lockedIdx ? 0.96 : (a.isTop3 ? 0.68 : 0.25);
+      });
+    }
+
+    // Apply live lateral bend to selected threat orbit when Risk Lab slider moves
+    function applyOrbitNudge(threatIdx, dvMs) {
+      const item = threatArcs[threatIdx];
+      if (!item) return;
+      const posAttr = item.line.geometry.attributes.position;
+      const shift = dvMs * 0.032;
+      for (let i = 0; i < item.basePts.length; i++) {
+        const bp = item.basePts[i];
+        const factor = Math.sin((i / item.basePts.length) * Math.PI);
+        posAttr.setXYZ(i, bp.x + shift * factor, bp.y + shift * 0.55 * factor, bp.z);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    rebuildDataLayer();
+
+    // -------------------------------------------------------------------------
+    // 6. LOCK-FREE BIDIRECTIONAL 4-STAGE CAMERA & ZOOM SYSTEM (masterZ 0..2)
+    // -------------------------------------------------------------------------
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    const S1_POS = new THREE.Vector3(0, 12.2, 0.05);
+    const S2_POS = new THREE.Vector3(0, 1.35, 7.6);
+    const tmpStage3Pos = new THREE.Vector3();
+    const tmpCamPos = new THREE.Vector3();
+
+    function getSphericalPos(radius, yaw, pitch, targetVec, outVec) {
+      const cp = Math.cos(pitch);
+      outVec.set(
+        targetVec.x + radius * cp * Math.sin(yaw),
+        targetVec.y + radius * Math.sin(pitch),
+        targetVec.z + radius * cp * Math.cos(yaw)
+      );
+      return outVec;
+    }
+
+    function applyZoomDelta(deltaZ) {
+      state.diveAnim = null;
+      state.targetZ = clamp(state.targetZ + deltaZ, 0.0, 2.0);
+      // Smoothly release target lock if user zooms out below 1.02 so zoom-out never traps
+      if (state.targetZ < 1.02 && state.slingshotTarget) {
+        state.slingshotTarget = null;
+        if (state.activeDrawer === 'target') closeDrawer();
+      }
+    }
+
+    function jumpToStage(stageNum) {
+      state.diveAnim = null;
+      if (stageNum === 1) {
+        state.slingshotTarget = null;
+        if (state.activeDrawer === 'target') closeDrawer();
+        state.targetZ = 0.0;
+      } else if (stageNum === 2) {
+        state.slingshotTarget = null;
+        if (state.activeDrawer === 'target') closeDrawer();
+        state.targetZ = 0.48;
+      } else if (stageNum === 3) {
+        state.slingshotTarget = null;
+        state.targetZ = 1.0;
+      } else if (stageNum === 4) {
+        state.targetZ = 1.65;
+      }
+    }
+
+    // Unified Wheel Listener (Scroll UP < 0 zooms IN, Scroll DOWN > 0 zooms OUT)
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 32;
+      else if (e.deltaMode === 2) dy *= 400;
+      const deltaZ = clamp(-dy * 0.00115, -0.18, 0.18);
+      applyZoomDelta(deltaZ);
+    }, { passive: false });
+
+    // 2-Finger Touch Pinch Zoom -> targetZ
+    let lastPinchDist = null;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        lastPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && lastPinchDist !== null) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        applyZoomDelta((d - lastPinchDist) * 0.0042);
+        lastPinchDist = d;
+      }
+    }, { passive: true });
+
+    container.addEventListener('touchend', () => { lastPinchDist = null; }, { passive: true });
+
+    // Self-Contained 360-Degree Spherical Drag Controller (active when currentZ >= 0.85)
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      state.isDragging = true;
+      state.dragStartX = e.clientX;
+      state.dragStartY = e.clientY;
+      state.pointerDownX = e.clientX;
+      state.pointerDownY = e.clientY;
+      state.diveAnim = null;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      if (state.isDragging && state.currentZ >= 0.85) {
+        const dx = e.clientX - state.dragStartX;
+        const dy = e.clientY - state.dragStartY;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.targetYaw -= dx * 0.0065;
+        state.targetPitch = clamp(state.targetPitch + dy * 0.0065, -1.48, 1.48);
+      } else if (state.currentZ >= 0.82) {
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(pickables, false);
+        state.hoverObj = hits.length ? hits[0].object : null;
+        container.classList.toggle('hover-target', Boolean(state.hoverObj));
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - state.pointerDownX, e.clientY - state.pointerDownY);
+      state.isDragging = false;
+      if (moved < 6 && state.currentZ >= 0.82 && e.target === renderer.domElement) {
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(pickables, false);
+        if (hits.length) {
+          const u = hits[0].object.userData;
+          if (u.pickType === 'threat') lockThreat(u.index);
+          else if (u.pickType === 'asteroid') lockAsteroid(u.index);
+        }
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 7. STRICT SINGLE-DRAWER PANEL MANAGER & UI VIEWS
+    // -------------------------------------------------------------------------
+    const drawerPanel = document.getElementById('drawer-panel');
+    const drawerEyebrow = document.getElementById('drawer-eyebrow');
+    const drawerTitle = document.getElementById('drawer-title');
+    const drawerBody = document.getElementById('drawer-body');
+    const minPill = document.getElementById('minimized-pill');
+    const minLabel = document.getElementById('minimized-label');
+
+    function openDrawer(type, eyebrow, title) {
+      state.activeDrawer = type;
+      state.minimized = false;
+      drawerEyebrow.textContent = eyebrow;
+      drawerTitle.textContent = title;
+      drawerPanel.classList.add('open');
+      minPill.classList.remove('visible');
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.open === type));
+
+      if (type === 'traffic') renderSpaceTrafficDrawer();
+      else if (type === 'asteroids') renderAsteroidsDrawer();
+      else if (type === 'risklab') renderRiskLabDrawer();
+      else if (type === 'methodology') renderMethodologyDrawer();
+      else if (type === 'livedata') renderLiveDataDrawer();
+      applyLayerState();
+    }
+
+    function minimizeDrawer() {
+      if (!state.activeDrawer) return;
+      state.minimized = true;
+      drawerPanel.classList.remove('open');
+      minLabel.textContent = drawerTitle.textContent;
+      minPill.classList.add('visible');
+    }
+
+    function closeDrawer() {
+      state.activeDrawer = null;
+      state.minimized = false;
+      state.lockedTarget = null;
+      state.slingshotTarget = null;
+      drawerPanel.classList.remove('open');
+      minPill.classList.remove('visible');
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      applyLayerState();
+    }
+
+    document.getElementById('drawer-min').onclick = minimizeDrawer;
+    document.getElementById('drawer-close').onclick = closeDrawer;
+    minPill.onclick = () => {
+      state.minimized = false;
+      drawerPanel.classList.add('open');
+      minPill.classList.remove('visible');
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('visible');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('visible'), 2600);
+    }
+
+    // Target Lock (4-Tier Accordion + Animated SVG Close-Approach Graph)
+    function lockThreat(idx) {
+      const th = dataModel.threats[idx];
+      if (!th) return;
+      const item = threatArcs[idx];
+      state.selectedThreatIdx = idx;
+      state.lockedTarget = { kind: 'threat', index: idx, worldObj: item.node, label: `${th.sat_a} × ${th.sat_b}` };
+      state.slingshotTarget = item.node.position.clone();
+      state.targetZ = Math.max(state.targetZ, 1.52);
+
+      openDrawer('target', 'TARGET LOCK · CONJUNCTION', `${th.sat_a} × ${th.sat_b}`);
+      const badgeCls = th.risk_level === 'HIGH' ? 'badge-high' : (th.risk_level === 'MEDIUM' ? 'badge-med' : 'badge-low');
+
+      drawerBody.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+          <span class="badge ${badgeCls}">${th.risk_level} RISK</span>
+          <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-secondary);">MISS: <strong style="color:#fff;">${th.miss_km} km</strong></span>
+        </div>
+        ${buildAccordionHTML([
+          { num: '01', title: 'Simple Words', open: true, body: `Two tracked objects in low-Earth orbit will pass within <strong>${th.miss_km} km</strong> of each other at <strong>${th.rel_vel_kms} km/s</strong>. Estimated collision probability is <strong>${(th.pc * 100).toFixed(3)}%</strong>.` },
+          { num: '02', title: 'Technical Terms', open: false, body: `<strong>Primary:</strong> ${th.sat_a} (NORAD ${th.norad_a})<br/><strong>Secondary:</strong> ${th.sat_b} (NORAD ${th.norad_b})<br/><strong>TCA (UTC):</strong> ${th.tca_utc}<br/><strong>Screening:</strong> 3D KDTree (&lt;50 km) + SGP4 TEME` },
+          { num: '03', title: 'Math & Physics', open: false, body: `<strong>Monte Carlo P<sub>c</sub>:</strong> ${th.pc.toExponential(2)} (N = 5,000, &sigma; = ${dataModel.meta.sigma_km} km, R<sub>c</sub> = ${dataModel.meta.rc_km} km)<br/><strong>Closing Speed &Vert;&Delta;v&Vert;:</strong> ${th.rel_vel_kms} km/s` },
+          { num: '04', title: 'More Details', open: false, body: `Pair ID: <code>${th.id}</code><br/>Maneuver Curve Points: ${th.maneuver_curve.length}<br/><button id="btn-open-lab" class="mini-chip active" style="margin-top:8px;">Open in Risk Lab &rarr;</button>` }
+        ])}
+        <div style="margin-top:4px;padding:10px;border-radius:10px;border:1px solid var(--border-hair);background:rgba(4,6,11,0.75);">
+          <div style="font-family:var(--font-mono);font-size:9.5px;color:var(--cyan);margin-bottom:6px;">CLOSE-APPROACH TCA PROFILE</div>
+          <svg viewBox="0 0 300 76" width="100%" height="76">
+            <defs>
+              <linearGradient id="tcaGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38BDF8"/>
+                <stop offset="50%" stop-color="#FB7185"/>
+                <stop offset="100%" stop-color="#38BDF8"/>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="62" x2="300" y2="62" stroke="rgba(244,63,94,0.35)" stroke-dasharray="4 4"/>
+            <path d="M 8 14 Q 90 18 150 58 Q 210 18 292 14" fill="none" stroke="url(#tcaGrad)" stroke-width="2.4"/>
+            <circle cx="150" cy="58" r="4.5" fill="#FB7185">
+              <animate attributeName="r" values="4;7;4" dur="1.8s" repeatCount="indefinite"/>
+            </circle>
+            <text x="150" y="73" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-family="JetBrains Mono">TCA · ${th.miss_km} km</text>
+          </svg>
+        </div>
+      `;
+      wireAccordions();
+      const labBtn = document.getElementById('btn-open-lab');
+      if (labBtn) labBtn.onclick = () => openDrawer('risklab', 'AVOIDANCE MANEUVER SIMULATOR', 'RISK LAB');
+    }
+
+    function lockAsteroid(idx) {
+      const neo = dataModel.asteroids[idx];
+      const item = astMeshes[idx];
+      if (!neo || !item) return;
+      state.lockedTarget = { kind: 'asteroid', index: idx, worldObj: item.mesh, label: neo.name };
+      state.slingshotTarget = item.mesh.position.clone();
+      state.targetZ = Math.max(state.targetZ, 1.58);
+
+      openDrawer('target', 'TARGET LOCK · NASA NEO', neo.name);
+      drawerBody.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+          <span class="badge ${neo.hazardous ? 'badge-high' : 'badge-low'}">${neo.hazardous ? 'POTENTIALLY HAZARDOUS' : 'SAFE FLYBY'}</span>
+          <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-secondary);">DIST: <strong style="color:#fff;">${neo.miss_lunar} LD</strong></span>
+        </div>
+        ${buildAccordionHTML([
+          { num: '01', title: 'Simple Words', open: true, body: `A ~<strong>${neo.diameter_m}-meter</strong> space rock passing Earth at <strong>${neo.miss_lunar}&times;</strong> the Moon's distance, traveling at <strong>${neo.rel_vel_kms} km/s</strong>.` },
+          { num: '02', title: 'Technical Terms', open: false, body: `<strong>Designation:</strong> ${neo.name}<br/><strong>Class:</strong> Near-Earth Object (NEO)<br/><strong>PHA Flag:</strong> ${neo.hazardous ? 'True' : 'False'}<br/><strong>Close Approach:</strong> ${neo.approach_utc}` },
+          { num: '03', title: 'Math & Physics', open: false, body: `<strong>Miss Distance:</strong> ${(neo.miss_lunar * 384400).toLocaleString()} km<br/><strong>Relative Velocity:</strong> ${neo.rel_vel_kms} km/s<br/><strong>Est. Diameter:</strong> ${neo.diameter_m} m` },
+          { num: '04', title: 'More Details', open: false, body: `NASA JPL NeoWs ID: <code>${neo.id}</code><br/>Data Source: NASA JPL Small-Body Database.` }
+        ])}
+      `;
+      wireAccordions();
+    }
+
+    function buildAccordionHTML(items) {
+      return items.map((it) => `
+        <div class="accordion-item ${it.open ? 'open' : ''}">
+          <button class="accordion-trigger">
+            <span><span class="acc-num">${it.num}</span>${it.title}</span>
+            <span style="color:var(--text-muted);font-size:11px;">&#9662;</span>
+          </button>
+          <div class="accordion-content">${it.body}</div>
+        </div>
+      `).join('');
+    }
+
+    function wireAccordions() {
+      drawerBody.querySelectorAll('.accordion-trigger').forEach((btn) => {
+        btn.onclick = () => btn.parentElement.classList.toggle('open');
+      });
+    }
+
+    // Space Traffic Drawer
+    function renderSpaceTrafficDrawer() {
+      const q = state.trafficQuery.toLowerCase();
+      const filtered = dataModel.threats.filter((t) => {
+        const matchF = state.trafficFilter === 'ALL' || t.risk_level === state.trafficFilter;
+        const matchQ = !q || t.sat_a.toLowerCase().includes(q) || t.sat_b.toLowerCase().includes(q);
+        return matchF && matchQ;
+      });
+
+      drawerBody.innerHTML = `
+        <input id="traffic-search" class="search-input" type="text" placeholder="Search satellite or debris..." value="${state.trafficQuery}" />
+        <div class="filter-row">
+          ${['ALL', 'HIGH', 'MEDIUM', 'LOW'].map((f) => `<button class="mini-chip ${state.trafficFilter === f ? 'active' : ''}" data-tf="${f}">${f}</button>`).join('')}
+        </div>
+        <table class="ks-table">
+          <thead><tr><th>Pair</th><th>Miss</th><th>Risk</th></tr></thead>
+          <tbody>
+            ${filtered.map((t) => {
+              const origIdx = dataModel.threats.indexOf(t);
+              const pct = Math.min(100, Math.max(8, t.risk_level === 'HIGH' ? 88 : (t.risk_level === 'MEDIUM' ? 52 : 18)));
+              const col = t.risk_level === 'HIGH' ? '#FB7185' : (t.risk_level === 'MEDIUM' ? '#F59E0B' : '#34D399');
+              return `<tr class="clickable-row" data-tidx="${origIdx}">
+                <td><div style="font-weight:600;color:#fff;">${t.sat_a}</div><div style="font-size:10px;color:var(--text-secondary);">${t.sat_b}</div></td>
+                <td style="font-family:var(--font-mono);">${t.miss_km} km</td>
+                <td><div class="risk-bar-track"><div class="risk-bar-fill" style="width:${pct}%;background:${col};"></div></div></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      const inp = document.getElementById('traffic-search');
+      if (inp) inp.oninput = (e) => { state.trafficQuery = e.target.value; renderSpaceTrafficDrawer(); };
+      drawerBody.querySelectorAll('[data-tf]').forEach((b) => {
+        b.onclick = () => { state.trafficFilter = b.dataset.tf; renderSpaceTrafficDrawer(); };
+      });
+      drawerBody.querySelectorAll('[data-tidx]').forEach((row) => {
+        row.onclick = () => lockThreat(Number(row.dataset.tidx));
+      });
+    }
+
+    // Asteroids Drawer
+    function renderAsteroidsDrawer() {
+      drawerBody.innerHTML = dataModel.asteroids.map((n, idx) => `
+        <div class="neo-card" data-nidx="${idx}">
+          <div>
+            <div style="font-weight:600;color:#fff;font-size:12.5px;">${n.name}</div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);">${n.diameter_m}m · ${n.rel_vel_kms} km/s · ${n.miss_lunar} LD</div>
+          </div>
+          <span class="badge ${n.hazardous ? 'badge-high' : 'badge-low'}">${n.hazardous ? 'PHA' : 'SAFE'}</span>
+        </div>
+      `).join('');
+
+      drawerBody.querySelectorAll('[data-nidx]').forEach((card) => {
+        card.onclick = () => lockAsteroid(Number(card.dataset.nidx));
+      });
+    }
+
+    // Risk Lab Drawer (Interactive HTML5 Canvas Maneuver Simulator)
+    function renderRiskLabDrawer() {
+      const th = dataModel.threats[state.selectedThreatIdx] || dataModel.threats[0];
+      drawerBody.innerHTML = `
+        <div style="font-size:11.5px;color:var(--text-secondary);">Target: <strong style="color:#fff;">${th.sat_a} &times; ${th.sat_b}</strong></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:11px;">
+          <span>AVOIDANCE &Delta;v BURN</span>
+          <strong id="dv-val" style="color:var(--cyan);">${state.nudgeDv.toFixed(2)} m/s</strong>
+        </div>
+        <input id="dv-slider" type="range" min="0" max="2.5" step="0.05" value="${state.nudgeDv}" style="width:100%;" />
+        <canvas id="maneuver-canvas" width="330" height="145" style="width:100%;height:145px;border-radius:10px;border:1px solid var(--border-hair);background:#04060B;"></canvas>
+        <div id="dv-readout" style="font-family:var(--font-mono);font-size:10.5px;color:var(--emerald);"></div>
+      `;
+
+      const slider = document.getElementById('dv-slider');
+      const canvas = document.getElementById('maneuver-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function drawCurve(dv) {
+        const curve = th.maneuver_curve;
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Risk bands
+        ctx.fillStyle = 'rgba(244,63,94,0.12)'; ctx.fillRect(0, 0, w, h * 0.33);
+        ctx.fillStyle = 'rgba(245,158,11,0.10)'; ctx.fillRect(0, h * 0.33, w, h * 0.33);
+        ctx.fillStyle = 'rgba(52,211,153,0.10)'; ctx.fillRect(0, h * 0.66, w, h * 0.34);
+
+        const maxPc = Math.max(curve[0].pc, 0.0001);
+        ctx.beginPath();
+        curve.forEach((pt, i) => {
+          const x = 14 + (i / (curve.length - 1)) * (w - 28);
+          const y = h - 14 - (pt.pc / maxPc) * (h - 28);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Current marker
+        const frac = dv / 2.5;
+        const curPc = th.pc * Math.exp(-dv * 2.15);
+        const curMiss = th.miss_km + dv * 3.85;
+        const mx = 14 + frac * (w - 28);
+        const my = h - 14 - (curPc / maxPc) * (h - 28);
+        ctx.fillStyle = '#FFF5E4';
+        ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill();
+
+        document.getElementById('dv-val').textContent = `${dv.toFixed(2)} m/s`;
+        document.getElementById('dv-readout').textContent = `Projected Miss: ${curMiss.toFixed(2)} km · P_c: ${(curPc * 100).toFixed(4)}%`;
+      }
+
+      drawCurve(state.nudgeDv);
+      slider.oninput = (e) => {
+        state.nudgeDv = parseFloat(e.target.value);
+        applyOrbitNudge(state.selectedThreatIdx, state.nudgeDv);
+        drawCurve(state.nudgeDv);
+      };
+    }
+
+    // Methodology Drawer
+    function renderMethodologyDrawer() {
+      drawerBody.innerHTML = `
+        <div class="accordion-item open"><div class="accordion-content" style="display:block;border-top:none;">
+          <div style="font-family:var(--font-mono);font-size:9.5px;color:var(--cyan);margin-bottom:5px;">COLAB PHYSICS &amp; ML PIPELINE</div>
+          CelesTrak OMM + NASA NeoWs &rarr; <strong>SGP4</strong> propagation &rarr; <strong>3D KDTree</strong> screening (&lt;50 km) &rarr; <strong>5,000-trial Monte Carlo</strong> P<sub>c</sub> &rarr; <strong>Random Forest</strong> surrogate (${dataModel.meta.rf_accuracy_pct}% accuracy).
+        </div></div>
+        <div class="accordion-item open"><div class="accordion-content" style="display:block;border-top:none;">
+          <div style="font-family:var(--font-mono);font-size:9.5px;color:var(--emerald);margin-bottom:5px;">PRIMARY VS SECONDARY ARCHITECTURE</div>
+          <table class="ks-table">
+            <thead><tr><th>Section</th><th>Scope</th><th>Updates</th></tr></thead>
+            <tbody>
+              <tr><td style="color:var(--cyan);font-weight:600;">Section A (Primary)</td><td>Frozen 3D Engine, Shaders, UI</td><td>Locked</td></tr>
+              <tr><td style="color:var(--gold);font-weight:600;">Section B (Secondary)</td><td>kessler_live.json Data Contract</td><td>Hot-swap</td></tr>
+            </tbody>
+          </table>
+        </div></div>
+        <button id="btn-goto-livedata" class="mini-chip active" style="padding:8px 12px;">Hot-Swap kessler_live.json &rarr;</button>
+      `;
+      document.getElementById('btn-goto-livedata').onclick = () => openDrawer('livedata', 'DATA BRIDGE', 'LIVE DATA');
+    }
+
+    // Live Data Hot-Swap Drawer
+    function renderLiveDataDrawer() {
+      drawerBody.innerHTML = `
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);">
+          Status: <strong style="color:${state.sourceMode === 'live' ? 'var(--emerald)' : 'var(--amber)'};">${state.sourceMode === 'live' ? 'LIVE JSON' : 'PREVIEW DATA'}</strong><br/>
+          Objects: ${dataModel.meta.catalog_count} · Conjunctions: ${dataModel.meta.conjunction_count} · NEOs: ${dataModel.asteroids.length}
+        </div>
+        <div id="json-dropzone" class="dropzone">
+          <div style="font-weight:600;color:#fff;margin-bottom:4px;">Drop kessler_live.json here</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:10px;">or click to browse from your computer</div>
+          <input id="json-file-input" type="file" accept=".json" style="display:none;" />
+          <button id="btn-pick-json" class="mini-chip active">Select JSON File</button>
+        </div>
+      `;
+
+      const dz = document.getElementById('json-dropzone');
+      const fi = document.getElementById('json-file-input');
+      document.getElementById('btn-pick-json').onclick = () => fi.click();
+
+      function handleFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            hydrateData(JSON.parse(reader.result), 'live');
+          } catch {
+            showToast('Invalid JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      fi.onchange = (e) => handleFile(e.target.files[0]);
+      dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+      dz.ondragleave = () => dz.classList.remove('dragover');
+      dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); };
+    }
+
+    function hydrateData(raw, mode) {
+      dataModel = normalizePayload(raw);
+      state.sourceMode = mode;
+      const pill = document.getElementById('source-pill');
+      pill.className = `status-pill ${mode === 'live' ? 'live' : 'demo'}`;
+      document.getElementById('source-text').textContent = mode === 'live' ? 'LIVE JSON' : 'PREVIEW DATA';
+      rebuildDataLayer();
+      if (state.activeDrawer === 'livedata') renderLiveDataDrawer();
+      showToast(`Loaded ${dataModel.meta.catalog_count} objects · ${dataModel.asteroids.length} NEOs`);
+    }
+
+    // Attempt live fetch('./kessler_live.json') silently on boot
+    fetch('./kessler_live.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => { if (json) hydrateData(json, 'live'); })
+      .catch(() => {});
+
+    // -------------------------------------------------------------------------
+    // 8. CONTROL WIRING (Buttons, Stepper, Vertical Slider, Keys)
+    // -------------------------------------------------------------------------
+    document.getElementById('btn-initialize').onclick = () => jumpToStage(3);
+    document.getElementById('btn-brand-home').onclick = () => jumpToStage(1);
+    document.querySelectorAll('[data-jump]').forEach((b) => {
+      b.onclick = () => jumpToStage(Number(b.dataset.jump));
+    });
+
+    document.querySelectorAll('[data-open]').forEach((b) => {
+      b.onclick = () => {
+        if (state.targetZ < 0.98) state.targetZ = 1.0;
+        const map = {
+          traffic: ['RANKED CONJUNCTIONS', 'SPACE TRAFFIC'],
+          asteroids: ['NASA JPL NEAR-EARTH OBJECTS', 'ASTEROIDS'],
+          risklab: ['AVOIDANCE MANEUVER SIMULATOR', 'RISK LAB'],
+          methodology: ['PHYSICS & ARCHITECTURE', 'METHODOLOGY'],
+          livedata: ['KESSLER_LIVE.JSON BRIDGE', 'LIVE DATA']
+        };
+        const t = b.dataset.open;
+        openDrawer(t, map[t][0], map[t][1]);
+      };
+    });
+
+    document.querySelectorAll('.layer-chip').forEach((chip) => {
+      chip.onclick = () => {
+        const k = chip.dataset.layer;
+        if (k === 'all') {
+          state.layers.all = true;
+          state.layers.stations = state.layers.debris = false;
+        } else if (k === 'stations' || k === 'debris') {
+          state.layers.all = false;
+          state.layers[k] = !state.layers[k];
+        } else {
+          state.layers[k] = !state.layers[k];
+        }
+        document.querySelectorAll('.layer-chip').forEach((el) => el.classList.toggle('active', Boolean(state.layers[el.dataset.layer])));
+        applyLayerState();
+      };
+    });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.speed = Number(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      };
+    });
+
+    const zoomSlider = document.getElementById('vertical-zoom-slider');
+    zoomSlider.oninput = (e) => {
+      state.diveAnim = null;
+      state.targetZ = clamp(parseFloat(e.target.value), 0.0, 2.0);
+      if (state.targetZ < 1.02 && state.slingshotTarget) {
+        state.slingshotTarget = null;
+        if (state.activeDrawer === 'target') closeDrawer();
+      }
+    };
+
+    document.getElementById('cam-in').onclick = () => applyZoomDelta(0.24);
+    document.getElementById('cam-out').onclick = () => applyZoomDelta(-0.24);
+    document.getElementById('cam-rst').onclick = () => {
+      state.slingshotTarget = null;
+      state.targetYaw = 0.42;
+      state.targetPitch = 0.24;
+      state.targetZ = 1.0;
+    };
+    document.getElementById('cam-rot').onclick = (e) => {
+      state.autoRotate = !state.autoRotate;
+      e.currentTarget.classList.toggle('active', state.autoRotate);
+    };
+    document.getElementById('cam-spr').onclick = () => {
+      state.slingshotTarget = null;
+      if (state.activeDrawer === 'target') closeDrawer();
+      state.currentZ = 0.0;
+      state.targetZ = 0.0;
+      state.diveAnim = { t: 0, dur: 3.4 };
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (e.key === '1') jumpToStage(1);
+      else if (e.key === '2') jumpToStage(2);
+      else if (e.key === '3') jumpToStage(3);
+      else if (e.key === '4') jumpToStage(4);
+      else if (e.key === 'ArrowUp') applyZoomDelta(0.16);
+      else if (e.key === 'ArrowDown') applyZoomDelta(-0.16);
+      else if (e.key === 'Escape') closeDrawer();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const pr = Math.min(window.devicePixelRatio || 1, 2);
+      fxUniforms.uPixelRatio.value = pr;
+      burstUniforms.uPixelRatio.value = pr;
+    });
+
+    // -------------------------------------------------------------------------
+    // 9. MAIN ANIMATION LOOP (performance.now() Delta Timing)
+    // -------------------------------------------------------------------------
+    const reticleEl = document.getElementById('target-reticle');
+    const reticleLabel = document.getElementById('target-reticle-label');
+    const projVec = new THREE.Vector3();
+
+    let lastNow = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastNow) * 0.001, 0.05);
+      lastNow = now;
+
+      // Optional full 1 -> 2 -> 3 SPR dive animation
+      if (state.diveAnim) {
+        state.diveAnim.t += dt / state.diveAnim.dur;
+        const p = Math.min(1, state.diveAnim.t);
+        state.targetZ = p * p * (3 - 2 * p);
+        if (p >= 1) state.diveAnim = null;
+      }
+
+      // Smooth exponential damping on masterZ, yaw, pitch
+      const damp = Math.min(1, dt * 7.5);
+      state.currentZ += (state.targetZ - state.currentZ) * damp;
+      if (state.autoRotate && state.currentZ >= 0.85 && !state.isDragging) {
+        state.targetYaw += dt * 0.22;
+      }
+      state.currentYaw += (state.targetYaw - state.currentYaw) * damp;
+      state.currentPitch += (state.targetPitch - state.currentPitch) * damp;
+
+      // Sync vertical zoom slider
+      if (document.activeElement !== zoomSlider) {
+        zoomSlider.value = state.currentZ.toFixed(3);
+      }
+
+      const z = state.currentZ;
+      const timeScale = state.speed === 1 ? 1.0 : (state.speed === 100 ? 3.2 : 7.0);
+      fxUniforms.uTime.value += dt * timeScale;
+      burstUniforms.uTime.value += dt * timeScale;
+
+      // GPU Morph & Stage Visibility
+      fxUniforms.uMorph.value = smoothstep(0.45, 0.98, z);
+      const burstOp = smoothstep(0.20, 0.44, z) * (1.0 - smoothstep(0.56, 0.84, z));
+      burstUniforms.uBurst.value = burstOp;
+      stage2Group.visible = burstOp > 0.01;
+      stage2LineMats.forEach(({ mat, base }) => { mat.opacity = base * burstOp; });
+
+      const s1Op = 1.0 - smoothstep(0.14, 0.42, z);
+      stage1Group.visible = s1Op > 0.01;
+      stage1Mats.forEach(({ mat, base }) => { mat.opacity = base * s1Op; });
+
+      const earthOp = smoothstep(0.56, 0.96, z);
+      earthUniforms.uOpacity.value = earthOp;
+      earthGroup.visible = earthOp > 0.01;
+      dataGroup.visible = z > 0.64;
+      stage3LinesGroup.visible = state.layers.lines && z > 0.64;
+
+      // Stage 4 polar meridian grid fades in ONLY for currentZ > 1.32
+      polarMat.opacity = z > 1.32 ? smoothstep(1.32, 1.75, z) * 0.24 : 0.0;
+
+      // Overlay UI Transitions
+      const eyebrow = document.getElementById('stage-eyebrow');
+      const headline = document.getElementById('stage-headline');
+      const italic = document.getElementById('stage-italic');
+      const overlay = document.getElementById('stage-overlay');
+      const initWrap = document.getElementById('center-init-wrap');
+      const scrollHint = document.getElementById('scroll-hint');
+      const wordmark = document.getElementById('brand-wordmark');
+      const bottomWrap = document.getElementById('bottom-wrap');
+
+      if (z < 0.28) {
+        eyebrow.innerHTML = '01 &mdash; INTRODUCING';
+        headline.style.opacity = '1';
+        italic.textContent = 'AI - POWERED RADAR';
+      } else {
+        eyebrow.innerHTML = '02 &mdash; ORBITAL DIVE';
+        headline.style.opacity = '0';
+        italic.textContent = 'NEURAL RISK STREAM';
+      }
+
+      overlay.style.opacity = String(1.0 - smoothstep(0.62, 0.86, z));
+      initWrap.style.opacity = String(1.0 - smoothstep(0.24, 0.52, z));
+      initWrap.style.pointerEvents = z > 0.42 ? 'none' : 'auto';
+      scrollHint.style.opacity = String(1.0 - smoothstep(0.25, 0.55, z));
+      wordmark.classList.toggle('stage1-hidden', z < 0.72);
+      bottomWrap.classList.toggle('hidden-stage', z < 0.82);
+
+      // Update active stage pill
+      const activeStage = z < 0.24 ? 1 : (z < 0.74 ? 2 : (z < 1.32 ? 3 : 4));
+      document.querySelectorAll('.step-pill').forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.jump) === activeStage);
+      });
+
+      // Continuous Lock-Free Camera Position Blending
+      const desiredLookAt = state.slingshotTarget || new THREE.Vector3(0, 0, 0);
+      state.currentLookAt.lerp(desiredLookAt, Math.min(1, dt * 6.5));
+
+      if (z >= 1.0) {
+        const radius = lerp(5.8, 1.48, z - 1.0);
+        getSphericalPos(radius, state.currentYaw, state.currentPitch, state.currentLookAt, tmpCamPos);
+      } else if (z >= 0.48) {
+        const t = smoothstep(0.48, 1.0, z);
+        getSphericalPos(5.8, state.currentYaw, state.currentPitch, state.currentLookAt, tmpStage3Pos);
+        tmpCamPos.lerpVectors(S2_POS, tmpStage3Pos, t);
+      } else {
+        const t = smoothstep(0.0, 0.48, z);
+        tmpCamPos.lerpVectors(S1_POS, S2_POS, t);
+      }
+      camera.position.copy(tmpCamPos);
+      camera.lookAt(state.currentLookAt);
+
+      // Gentle Earth & Asteroid Rotation
+      earthMesh.rotation.y += dt * (state.speed === 1 ? 0.04 : (state.speed === 100 ? 0.22 : 0.55));
+      astMeshes.forEach((a) => {
+        a.mesh.rotation.y += dt * 0.35;
+        a.mesh.rotation.x += dt * 0.14;
+        if (!a.isHero) {
+          a.angle += dt * a.speed * (state.speed === 1 ? 0.35 : 1.5);
+          a.mesh.position.set(Math.cos(a.angle) * a.dist, a.yOff, Math.sin(a.angle) * a.dist);
+          a.hit.position.copy(a.mesh.position);
+        }
+      });
+
+      // Update 2D Projected Corner-Bracket Reticle
+      const focusObj = state.lockedTarget ? state.lockedTarget.worldObj : state.hoverObj;
+      if (focusObj && z >= 0.82) {
+        focusObj.getWorldPosition(projVec);
+        projVec.project(camera);
+        if (projVec.z < 1) {
+          const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+          reticleEl.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
+          reticleLabel.textContent = state.lockedTarget ? state.lockedTarget.label : (focusObj.userData.label || 'TARGET');
+          reticleEl.classList.add('visible');
+        } else {
+          reticleEl.classList.remove('visible');
+        }
+      } else {
+        reticleEl.classList.remove('visible');
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
